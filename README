@@ -1,0 +1,38 @@
+		TBP
+
+TBP is my attempt at making a simple system more-or-less from scratch; that is
+to say, bootstrapping a legacy BIOS x86 system using my own handwritten machine
+code. While this repository will consist mostly of notes, and may perhaps
+become outdated as the project furthers on, it might be useful to keep a
+general log of my goings on.
+
+	VERSION 0.1
+
+Version 0.1 consists of a very minimal terminal interface, wherein the program
+expects one of the following commands: '?', '@'. Any other character is assumed
+to be a hexadecimal digit according to the function which follows:
+
+	cton(digit: ascii) -> u4 {
+		return (digit - 0x30 - 0x07 * (digit > 0x39)) & 0x0F;
+	}
+
+V0.1 has a state of two registers, the data register, and the address register,
+both of which are one word (16 bits) long. Each non-command character is added
+to the data register through the operation: `data <<= 4; data |= cton(input)`.
+Such that the input `12040023` would set data to `0023`.
+
+The command `?` simply prints the value of the data register, then an `@`, and
+the address register to the terminal on a newline.
+
+The `@` command simply sets the address register to the value of the data
+register and prints a newline.
+
+		RESOURCES
+
+<https://docs.google.com/file/d/0B9rh9tVI0J5mNWUxNjlmYmEtZDcxOS00MGQxLThlN2EtN
+jJmOTI0ZGUwNmI0/edit?pli=1&resourcekey=0-RZZt1hJMnjAIcud6eTf-pQ> :: The 8086
+Family User's Manual (October 1979).
+
+<https://github.com/nonmasc-lilly/8086_quick_reference> :: A plain text guide
+to the instruction encoding of the 8086.
+
