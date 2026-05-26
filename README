@@ -48,6 +48,9 @@ byte at the address register and increments it.
 
 The command '!' executes the code at the address register.
 
+Although it may not seem like much, majority of the remaining work should be
+able to be done within TBP from now on.
+
 		RESOURCES
 
 <https://docs.google.com/file/d/0B9rh9tVI0J5mNWUxNjlmYmEtZDcxOS00MGQxLThlN2EtN
