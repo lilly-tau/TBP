@@ -183,3 +183,237 @@
 7C89	B0 0D		MOV AL, 0D
 7C8B	CD 10		INT 10
 7C8D	C3		RET
+
+		COMMAND READING
+
+There are two ways I can think of for checking commands. The first involves
+directly checking if al is the specific value and then jumping to the next
+check if false. Like so:
+
+
+3C ..	CMP AL, c1
+75 ..	JNE .not_c1
+		...
+EB ..		JMP SHORT ..
+	.not_c1:
+..	CMP AL, c2
+..	JNE .not_c2
+		...
+..		JMP SHORT ..
+..	.not_c2:
+	...
+
+This means we can express the length of the bytes required (outside of
+functionality) as: 6x
+
+The second checks according to a scasb unto DI. Like so:
+
+BF .. ..	MOV DI, letters
+B9 .. ..	MOV CX, length
+F2 AE		REPNE SCASB
+75 ..		JNE .not_command
+D1 E7		SHL DI, 1
+FF 95 .. ..	CALL WORD [DI + (base - letters*2)]
+		.not_command:
+
+which is 16 bytes as well as 3 bytes for each command, (one in letters to
+denote its existence and index, and another two to denote the address at which
+to call) alongside 1 byte per function in order to return. This allows us to
+total it to: 4x + 16
+
+We may find the point by which it is more efficient to use the latter over the
+former like so:
+
+	6x = 4x + 16
+->	2x = 16
+->	x = 8
+
+As such, if we have eight commands we break even, and any more are cheaper.
+
+4(8) + 16
+= 32 + 16
+= 48
+= 0x30
+
+Such that 0x30 bytes MUST be used as header before it may be profitable to have
+new instructions. This, I think is a reasonable tradeoff for the added
+usability and modularity of this solution.
+
+		V0.2
+
+Might look something like so:
+
+7C00	EA 05 7C 00 00	JMP FAR 0000:7C00
+		start:
+7C05	0E		PUSH CS
+7C06	0E		PUSH CS
+7C07	0E		PUSH CS
+7C08	07		POP ES
+7C09	1F		POP DS
+7C0A	17		POP SS
+7C0B	BC 00 7C	MOV SP, 7C00
+7C0E	B8 02 00	MOV AX, 0002
+7C11	CD 10		INT 10
+7C13	31 DB		XOR BX, BX
+7C15	31 D2		XOR DX, DX
+		main_loop:
+7C17	31 C0		XOR AX, AX
+7C19	CD 16		INT 16
+7C1B	3C 20		CMP AL, 20
+7C1D	72 04		JB .no_print
+7C1F	B4 0E		MOV AH, 0E
+7C21	CD 10		INT 10
+		.no_print:
+7C23	BF EA 7D	MOV DI, commands.letters
+7C26	B9 07 00	MOV CX, $commands.count
+7C29	F2 AE		REPNE SCASB
+7C2B	D1 E7		SHL DI, 1
+7C2D	FF 95 1A 82	CALL [DI + (commands.base - 2*commands.letters - 1)]
+7C31	EB E4		JMP SHORT main_loop
+;	DESCRIPTION:
+;		Adds a digit to DL.
+;	SIDE EFFECTS:
+;		* DX
+;		- AX, CX
+		_digit.cmd:
+7C33	2C 30		SUB AL, 30
+7C35	3C 0A		CMP AL, 0A
+7C37	72 02		JB .add_digit
+7C39	2C 07		SUB AL, 07
+		.add_digit:
+7C3B	24 0F		AND AL, 0F
+7C3D	B1 04		MOV CL, 04
+7C3F	D3 E2		SAL DX, CL
+7C41	08 C2		OR DL, AL
+7C43	C3		RET
+		_todo:
+7C44	B8 3F 0E	MOV AX, 0E3F
+7C47	CD 10		INT 10
+7C49	C3		RET
+;	DESCRIPTION:
+;		Prints DX followed by BX followed by the eight bytes at BX.
+;	SIDE EFFECTS:
+;		AH = 0E
+;		- AX, CX, SI, DI
+;		+ DX, BX, BP, SP
+		_pr.cmd:
+7C4A	52		PUSH DX
+7C4B	52		PUSH DX
+7C4C	E8 74 01	CALL _prnl
+7C4F	88 F2		MOV DL, DH
+7C51	E8 79 01	CALL _prbyte
+7C54	5A		POP DX
+7C55	E8 75 01	CALL _prbyte
+7C58	B0 40		MOV AL, 40
+7C5A	CD 10		INT 10
+7C5C	88 FA		MOV DL, BH
+7C5E	E8 6C 01	CALL _prbyte
+7C61	88 DA		MOV DL, BL
+7C63	E8 67 01	CALL _prbyte
+7C66	E8 5A 01	CALL _prnl
+7C69	BF F8 FF	MOV DI, -8
+		.loop:
+7C6C	8A 51 08	MOV DL, [BX+DI+08]
+7C6F	E8 5B 01	CALL _prbyte
+7C72	B0 20		MOV AL, 20
+7C74	CD 10		INT 10
+7C76	47		INC DI
+7C77	75 F3		JNZ .loop
+7C79	E8 47 01	CALL _prnl
+7C7C	5A		POP DX
+7C7D	C3		RET
+;	DESCRIPTION:
+;		Sets BX to DX.
+;	SIDE EFFECTS:
+;		* BX
+;		+ AX, CX, DX, SI, DI, BP, SP
+		_addr.cmd:
+7C7E	89 D3		MOV BX, DX
+7C80	C3		RET
+;	DESCRIPTION:
+;		Increments BX.
+;	SIDE EFFECTS:
+;		* BX
+;		+ AX, CX, DX, SI, DI, BP, SP
+		_next.cmd:
+7C81	43		INC BX
+7C82	C3		RET
+;	DESCRIPTION:
+;		Decrements BX.
+;	SIDE EFFECTS:
+;		* BX
+;		+ AX, CX, DX, SI, DI, BP, SP
+		_prev.cmd:
+7C83	4B		DEC BX
+7C84	C3		RET
+;	DESCRIPTION:
+;		Deposits DL into [BX] and increments BX.
+;	SIDE EFFECTS:
+;		*BX
+;		+ AX, CX, DX, SI, DI, BP, SP
+		_deposit.cmd:
+7C85	88 17		MOV [BX], DL
+7C87	43		INC BX
+7C88	C3		RET
+;	DESCRIPTION:
+;		Prints a newline and calls BX.
+;	SIDE EFFECTS:
+;		There may be side effects from the user.
+		_execute.cmd:
+7C89	E8 37 01	CALL _prnl
+7C8C	FF D3		CALL BX
+7C8E	C3		RET
+....
+;	DESCRIPTION
+;		Prints \r\n.
+;	SIDE EFFECTS
+;		AH = 0E
+;		- AX
+		_prnl:
+7DC3	B8 0D 0E	MOV AX, 0E0D
+7DC6	CD 10		INT 10
+7DC8	B0 0A		MOV AL, 0A
+7DCA	CD 10		INT 10
+7DCC	C3		RET
+;	DESCRIPTION:
+;		Prints the byte in DL.
+;	SIDE EFFECTS:
+;		AH = 0E
+;		- AX, CX, DX, SI
+;		+ BX, DI, BP, SP
+		_prbyte:
+7DCD	B1 04		MOV CL, 04
+7DCF	BE 01 00	MOV SI, 01
+		.loop:
+7DD2	31 C0		XOR AX, AX
+7DD4	88 D0		MOV AL, DL
+7DD6	D3 E8		SHR AX, CL
+7DD8	04 30		ADD AL, 30
+7DDA	3C 3A		CMP AL, 3A
+7DDC	72 02 		JB .printdigit
+7DDE	04 07		ADD AL, 07
+		.printdigit:
+7DE0	B4 0E		MOV AH, 0E
+7DE2	CD 10		INT 10
+7DE4	D2 E2		SHL DL, CL
+7DE6	4E		DEC SI
+7DE7	74 E9		JZ .loop
+7DE9	C3		RET
+		commands.count = 6
+		commands.letters:
+7DEA	3F		DB "?"
+7DEB	40		DB "@"
+7DEC	3E		DB ">"
+7DED	3C		DB "<"
+7DEE	20		DB " "
+7DEF	21		DB "!"
+		commands.base:
+7DF0	4A 7C		DW _pr.cmd
+7DF2	7E 7C		DW _addr.cmd
+7DF4	81 7C		DW _next.cmd
+7DF6	83 7C		DW _prev.cmd
+7DF8	85 7C		DW _deposit.cmd
+7DFA	89 7C		DW _execute.cmd
+7DFC	33 7C		DW _digit
+7DFE	55 AA		DW AA55
+7E00

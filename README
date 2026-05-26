@@ -27,6 +27,27 @@ the address register to the terminal on a newline.
 The `@` command simply sets the address register to the value of the data
 register and prints a newline.
 
+	VERSION 0.2
+
+Version 0.2 consists of what I might call the MVP for this project. As before,
+the terminal expects one of a set of commands, or a hexadecimal digit; there
+is no check for whether or not a character is a digit, only whether or not it
+is a command. The state is identical to version 0.1.
+
+The command '?' prints a newline, the data register, follwed by an '@' and
+then the address register. This is then followed by a newline and the next
+eight at the address register delimited with spaces and terminated by a
+newline.
+
+The command '@' sets the address register to the data register. In the same
+vein, the command '<' decrements the address register and the command '>'
+increments it.
+
+The command ' ' deposits the lower eight bits of the data register into the
+byte at the address register and increments it.
+
+The command '!' executes the code at the address register.
+
 		RESOURCES
 
 <https://docs.google.com/file/d/0B9rh9tVI0J5mNWUxNjlmYmEtZDcxOS00MGQxLThlN2EtN
@@ -36,3 +57,10 @@ Family User's Manual (October 1979).
 <https://github.com/nonmasc-lilly/8086_quick_reference> :: A plain text guide
 to the instruction encoding of the 8086.
 
+<https://en.wikipedia.org/wiki/INT_10H> :: The 16th interrupt, used for video
+modes, printing characters, etc.
+
+<https://en.wikipedia.org/wiki/INT_16H> :: The 22nd interrupt, used for
+keyboard input.
+
+<https://cs.lmu.edu/~ray/notes/pcvideomodes/> :: VGA/VESA video modes.
