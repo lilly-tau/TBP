@@ -254,8 +254,9 @@ Might look something like so:
 7C0B	BC 00 7C	MOV SP, 7C00
 7C0E	B8 02 00	MOV AX, 0002
 7C11	CD 10		INT 10
-7C13	31 DB		XOR BX, BX
-7C15	31 D2		XOR DX, DX
+7C13	52		PUSH DX		; DL will be at 7C00
+7C14	90		NOP		; Padding
+7C15	31 DB		XOR BX, BX
 		main_loop:
 7C17	31 C0		XOR AX, AX
 7C19	CD 16		INT 16
@@ -399,6 +400,7 @@ Might look something like so:
 7DE6	4E		DEC SI
 7DE7	74 E9		JZ .loop
 7DE9	C3		RET
+
 		commands.count = 6
 		commands.letters:
 7DEA	3F		DB "?"

@@ -1,0 +1,75 @@
+This file describes routines to be added to a runnning TBP system.
+
+	V0.2
+
+	HOW DO ROUTINES WORK
+
+A routine, for now, is to take arguments from 0600 (these should be aligned to
+word boundaries).
+
+	THE GAUNTLET
+
+The gauntlet is my little petname for the first couple routines that need to
+be directly inputted without a safety net, as writing/reading to/from disk is
+not yet possible without user program. The gauntlet consists of three parts:
+
+	1. WRITE SECTOR
+
+Write sector shall take the following arguments:
+
+	(CS, HD, address)
+The high ten bits of CS is the cylinder to write to. The low six bits of CS is
+the sector to write to. The high byte of HD is the head to write to. The low
+byte of HD is drive number(see V0.2 UPDATE 1). Address is the address to read
+the sector from.
+
+		_write:
+0700	06		PUSH ES
+0701	8B 0E 00 06	MOV CX, [600]
+0705	8B 16 02 06	MOV DX, [602]
+0709	8B 1E 04 06	MOV BX, [604]
+070D	31 C0		XOR AX, AX
+070F	8E C0		MOV ES, AX
+0711	B8 01 03	MOV AX, 0301
+0714	CD 13		INT 13
+0716	07		POP ES
+0717	C3		RET
+
+One should then write 0700 to disk at sector 0002.
+
+	(CS HD, address)
+
+	2. READ SECTOR
+
+		_read:
+0718	06		PUSH ES
+0719	8B 0E 00 06	MOV CX, [600]
+071D	8B 16 02 06	MOV DX, [602]
+0721	8B 1E 04 06	MOV BX, [604]
+0725	31 C0		XOR AX, AX
+0727	8E C0		MOV ES, AX
+0729	B8 01 02	MOV AX, 0201
+072C	CD 13		INT 13
+072E	07		POP ES
+072F	C3		RET
+
+	3. READ FIRST SECTOR INTO MEMORY AUTOMATICALLY
+
+As of V0.2 UPDATE 1 there is an empty space between 7C8F and 7DC2 (inclusive).
+We can use this to patch in a routine to read in the first sector following our
+boot sector. This, alongside a call taking advantage of the NOP followed by
+XOR DX, DX (removed to make space, its not truly needed anyhow). Thusly we
+can do the following:
+
+7C14	E8 9B 01	CALL 9B 01
+...
+7DB3	B8 01 02	MOV AX, 0201
+7DB6	B9 02 00	MOV CX, 0002
+7DB9	8B 16 FE 7B	MOV DX, [7BFE]
+7DBD	BB 00 07	MOV BX, 0700
+7DC0	CD 13		INT 13
+7DC2	C3		RET
+7DC3
+
+Once we've patched it into local memory we can write it to sector 0001, and
+then we can simply boot into a system with a read and write routine at 0700.
